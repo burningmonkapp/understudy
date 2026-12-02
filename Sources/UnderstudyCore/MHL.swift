@@ -293,11 +293,12 @@ enum XML {
 }
 
 public enum Host {
-    public static var name: String {
-        #if canImport(Darwin)
-        return ProcessInfo.processInfo.hostName.replacingOccurrences(of: ".local", with: "") + ".local"
-        #else
-        return ProcessInfo.processInfo.hostName
-        #endif
-    }
+    /// The machine's name from gethostname(): local only. (ProcessInfo.hostName does a network
+    /// lookup, which stalls for ~30 s offline and makes macOS ask for local-network permission.)
+    public static let name: String = {
+        var buf = [CChar](repeating: 0, count: 256)
+        guard gethostname(&buf, buf.count) == 0 else { return "unknown" }
+        let n = String(cString: buf)
+        return n.isEmpty ? "unknown" : n
+    }()
 }
