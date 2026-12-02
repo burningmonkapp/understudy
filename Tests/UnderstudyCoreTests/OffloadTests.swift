@@ -230,15 +230,17 @@ final class OffloadTests: XCTestCase {
     }
 
     func testWavDetails() {
-        var d = Data("RIFF".utf8) + Data(count: 4) + Data("WAVE".utf8)
+        var d = Data("RIFF".utf8)
+        d.append(Data(count: 4)); d.append(Data("WAVE".utf8))
         func u32(_ v: UInt32) -> Data { withUnsafeBytes(of: v.littleEndian) { Data($0) } }
         func u16(_ v: UInt16) -> Data { withUnsafeBytes(of: v.littleEndian) { Data($0) } }
-        d += Data("fmt ".utf8) + u32(16) + u16(1) + u16(2) + u32(48000) + u32(48000 * 6) + u16(6) + u16(24)
+        d.append(Data("fmt ".utf8)); d.append(u32(16)); d.append(u16(1)); d.append(u16(2))
+        d.append(u32(48000)); d.append(u32(48000 * 6)); d.append(u16(6)); d.append(u16(24))
         var bext = Data(count: 602)
         let tr: UInt64 = 48000 * 3600 * 10 + 48000 * 5  // 10:00:05
         bext.replaceSubrange(338..<346, with: withUnsafeBytes(of: tr.littleEndian) { Data($0) })
-        d += Data("bext".utf8) + u32(602) + bext
-        d += Data("data".utf8) + u32(48000 * 6 * 2) + Data(count: 48000 * 6 * 2)
+        d.append(Data("bext".utf8)); d.append(u32(602)); d.append(bext)
+        d.append(Data("data".utf8)); d.append(u32(48000 * 6 * 2)); d.append(Data(count: 48000 * 6 * 2))
         let u = tmp.appendingPathComponent("T1.WAV")
         try! d.write(to: u)
         let w = MediaProbe.wav(u)
