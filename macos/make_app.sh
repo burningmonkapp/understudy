@@ -20,7 +20,7 @@ echo "== bundle"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Understudy"
-cp "$CLI" "$APP/Contents/MacOS/understudy"
+cp "$CLI" "$APP/Contents/MacOS/understudy-cli"
 cp NOTICE.md "$APP/Contents/Resources/NOTICE.md"
 cp third_party/xxHash-LICENSE "$APP/Contents/Resources/xxHash-LICENSE.txt"
 
@@ -58,7 +58,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --sign - "$APP/Contents/MacOS/understudy"
+codesign --force --sign - "$APP/Contents/MacOS/understudy-cli"
 codesign --force --sign - "$APP"
 echo "Built $APP"
 

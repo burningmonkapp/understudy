@@ -17,7 +17,7 @@ jobs:
         run: ./macos/make_app.sh
       - name: Check binaries
         run: |
-          for b in build/Understudy.app/Contents/MacOS/Understudy build/Understudy.app/Contents/MacOS/understudy; do
+          for b in build/Understudy.app/Contents/MacOS/Understudy build/Understudy.app/Contents/MacOS/understudy-cli; do
             lipo -info "$b"
             otool -l "$b" | grep -A3 LC_BUILD_VERSION | grep minos | sort -u
           done
@@ -41,7 +41,7 @@ jobs:
       - name: Command-line offload to two drives, checked with the ASC MHL reference tool
         run: |
           set -e
-          U=build/Understudy.app/Contents/MacOS/understudy
+          U=build/Understudy.app/Contents/MacOS/understudy-cli
           $U offload --source /Volumes/CARD_A --dest MASTER=/Volumes/MASTER:master --dest CLIENT=/Volumes/CLIENT:client \
             --hash xxh64,md5 --project CI --day 1 --template "{project}/{day}/{source}" --verify-source --report cli-report.html --json cli-record.json
           for d in MASTER CLIENT; do
@@ -83,7 +83,7 @@ jobs:
           cp "$HOME/Library/Application Support/Understudy/Records/"*.html . 2>/dev/null || true
           cp "$D/report.pdf" app-report.pdf 2>/dev/null || true
           find /Volumes/DEMO_MASTER /Volumes/DEMO_CLIENT -type f | sort
-          build/Understudy.app/Contents/MacOS/understudy mirror MASTER=/Volumes/DEMO_MASTER CLIENT=/Volumes/DEMO_CLIENT --deep
+          build/Understudy.app/Contents/MacOS/understudy-cli mirror MASTER=/Volumes/DEMO_MASTER CLIENT=/Volumes/DEMO_CLIENT --deep
           echo "--- app log"; tail -50 app.log
           pkill -x Understudy || true
       - name: Package

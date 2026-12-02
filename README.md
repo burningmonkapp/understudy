@@ -14,7 +14,7 @@ Camera media offload, mirror check and reports for DITs. A Burning Monk app (wor
 
 **Reports.** One self-contained HTML per offload (sources, drives, mirror result, every clip with thumbnail, codec, resolution, fps, timecode, checksum and per-drive result), saved in `~/Library/Application Support/Understudy/Records`, plus PDF export.
 
-**Command line.** `Understudy.app/Contents/MacOS/understudy offload | mirror | repair | hash`. See the top of `Sources/understudy/main.swift`.
+**Command line.** `Understudy.app/Contents/MacOS/understudy-cli offload | mirror | repair | hash`. See the top of `Sources/understudy/main.swift`.
 
 ## Build
 
