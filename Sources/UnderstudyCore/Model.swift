@@ -132,6 +132,8 @@ public struct OffloadRecord: Codable, Sendable {
     public var mirrorBefore: MirrorReport?
     public var mirrorAfter: MirrorReport?
     public var cancelled: Bool
+    /// Seconds spent copying and checking (excludes scanning, waiting on prompts, reports).
+    public var copySeconds: Double? = nil
 
     public var totalBytes: UInt64 { files.reduce(0) { $0 + $1.size } }
     public var failedFiles: [FileRecord] { files.filter { !$0.ok } }

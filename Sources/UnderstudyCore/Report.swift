@@ -81,7 +81,7 @@ public enum Report {
         <div class="tile"><b>Files</b><span>\(r.files.count)</span></div>
         <div class="tile"><b>Size</b><span>\(Fmt.bytes(r.totalBytes))</span></div>
         <div class="tile"><b>Time</b><span>\(Fmt.duration(r.seconds))</span></div>
-        <div class="tile"><b>Copy speed</b><span>\(Fmt.rate(Double(r.totalBytes) / r.seconds))</span></div>
+        <div class="tile"><b>Copy + verify speed</b><span>\(Fmt.rate(Double(r.totalBytes) / max(0.001, r.copySeconds ?? r.seconds)))</span></div>
         <div class="tile"><b>Checksum</b><span>\(s.hashes.map { $0.label }.joined(separator: " + "))</span></div>
         <div class="tile"><b>Drives</b><span>\(r.destinations.count)</span></div>
         </div>

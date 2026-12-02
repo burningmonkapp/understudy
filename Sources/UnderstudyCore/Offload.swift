@@ -127,6 +127,7 @@ public final class OffloadJob: @unchecked Sendable {
         // 4. Copy
         var records = [FileRecord]()
         let codexSince = started
+        let copyStart = Date()
         progress.phase = "Copying"
         tick(force: true)
         for (src, files) in sourceFiles {
@@ -141,6 +142,8 @@ public final class OffloadJob: @unchecked Sendable {
                 tick(force: true)
             }
         }
+
+        let copySeconds = Date().timeIntervalSince(copyStart)
 
         // 5. Second read of the source.
         if spec.verifySource && !cancel.isCancelled {
@@ -229,7 +232,8 @@ public final class OffloadJob: @unchecked Sendable {
         phase(cancel.isCancelled ? "Stopped" : (failed == 0 ? "Done" : "Done with failures"))
         return OffloadRecord(spec: spec, started: started, finished: Date(), host: Host.name, appVersion: understudyVersion,
                              sources: sourceRecords, destinations: destRecords, files: records, warnings: warnings,
-                             mirrorBefore: mirrorBefore, mirrorAfter: mirrorAfter, cancelled: cancel.isCancelled)
+                             mirrorBefore: mirrorBefore, mirrorAfter: mirrorAfter, cancelled: cancel.isCancelled,
+                             copySeconds: copySeconds)
     }
 
     private func fileSize(_ u: URL) -> UInt64 {
