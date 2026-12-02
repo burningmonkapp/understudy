@@ -1,0 +1,94 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          brew install ffmpeg
+          python3 -m pip install --break-system-packages pillow ascmhl || python3 -m pip install pillow ascmhl
+      - name: Engine tests
+        run: swift test
+      - name: Build Understudy.app (universal, macOS 13+)
+        run: ./macos/make_app.sh
+      - name: Check binaries
+        run: |
+          for b in build/Understudy.app/Contents/MacOS/Understudy build/Understudy.app/Contents/MacOS/understudy; do
+            lipo -info "$b"
+            otool -l "$b" | grep -A3 LC_BUILD_VERSION | grep minos | sort -u
+          done
+      - name: Make test drives (disk images) and a camera card
+        run: |
+          set -e
+          mk() { hdiutil create -quiet -size "$2" -fs HFS+ -volname "$1" "$RUNNER_TEMP/$1.dmg"; hdiutil attach -quiet "$RUNNER_TEMP/$1.dmg"; }
+          for v in CARD_A CARD_B; do mk $v 300m; done
+          for v in MASTER CLIENT DEMO_MASTER DEMO_CLIENT; do mk $v 900m; done
+          card() {
+            V=/Volumes/$1; mkdir -p "$V/Clips" "$V/Sound"
+            for n in 1 2 3; do
+              ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=1920x1080:rate=25" -f lavfi -i "sine=frequency=$((300*n)):sample_rate=48000" \
+                -t 4 -c:v prores_ks -profile:v 1 -c:a pcm_s24le -timecode "1$n:00:00:00" "$V/Clips/${2}C00${n}.mov"
+            done
+            ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=frequency=440:sample_rate=48000" -t 3 -ac 2 -c:a pcm_s24le "$V/Sound/${2}_T001.wav"
+            echo "<clip/>" > "$V/${2}.xml"
+          }
+          card CARD_A A001; card CARD_B B001
+          ls -laR /Volumes/CARD_A | head -30
+      - name: Command-line offload to two drives, checked with the ASC MHL reference tool
+        run: |
+          set -e
+          U=build/Understudy.app/Contents/MacOS/understudy
+          $U offload --source /Volumes/CARD_A --dest MASTER=/Volumes/MASTER:master --dest CLIENT=/Volumes/CLIENT:client \
+            --hash xxh64,md5 --project CI --day 1 --template "{project}/{day}/{source}" --verify-source --report cli-report.html --json cli-record.json
+          for d in MASTER CLIENT; do
+            ascmhl diff "/Volumes/$d/CI/DAY_01/CARD_A"
+            cp -R "/Volumes/$d/CI/DAY_01/CARD_A" "$RUNNER_TEMP/check_$d"
+            ascmhl create -h xxh64 "$RUNNER_TEMP/check_$d" | tail -3
+          done
+          echo "== stray sound on the client drive only"
+          mkdir -p /Volumes/CLIENT/CI/DAY_01/SOUND && cp /Volumes/CARD_A/Sound/*.wav /Volumes/CLIENT/CI/DAY_01/SOUND/
+          if $U mirror MASTER=/Volumes/MASTER:master CLIENT=/Volumes/CLIENT --report cli-mirror.html; then echo "should have failed"; exit 1; fi
+          $U repair MASTER=/Volumes/MASTER:master CLIENT=/Volumes/CLIENT --from CLIENT
+          $U mirror MASTER=/Volumes/MASTER CLIENT=/Volumes/CLIENT --deep
+      - name: App self-test (two windows at once, pre-flight sheet, mirror check, repair)
+        run: |
+          set -e
+          D="$RUNNER_TEMP/demo"; mkdir -p "$D"
+          ln -s /Volumes/CARD_A "$D/CARD_A"; ln -s /Volumes/CARD_B "$D/CARD_B"
+          ln -s /Volumes/DEMO_MASTER "$D/MASTER"; ln -s /Volumes/DEMO_CLIENT "$D/CLIENT"
+          mkdir -p /Volumes/DEMO_CLIENT/SOUND_DAY03 && cp /Volumes/CARD_B/Sound/*.wav /Volumes/DEMO_CLIENT/SOUND_DAY03/
+          UNDERSTUDY_DEMO="$D" build/Understudy.app/Contents/MacOS/Understudy > app.log 2>&1 &
+          shot() { screencapture -x "$1.png" || true; }
+          wait_for() { for i in $(seq 1 120); do [ -f "$D/marker-$1" ] && return 0; sleep 1; done; echo "timed out waiting for $1"; return 1; }
+          sleep 4; shot launch
+          wait_for preflight-1; sleep 1; shot preflight
+          sleep 6; shot running
+          wait_for done-1; wait_for done-2; sleep 1; shot done
+          wait_for mirror-shown; shot mirror
+          wait_for repaired; sleep 1; shot repaired
+          wait_for pdf || true
+          ls -la "$D" "$HOME/Library/Application Support/Understudy/Records" || true
+          cp "$HOME/Library/Application Support/Understudy/Records/"*.html . 2>/dev/null || true
+          cp "$D/report.pdf" app-report.pdf 2>/dev/null || true
+          find /Volumes/DEMO_MASTER /Volumes/DEMO_CLIENT -type f | sort
+          build/Understudy.app/Contents/MacOS/understudy mirror MASTER=/Volumes/DEMO_MASTER CLIENT=/Volumes/DEMO_CLIENT --deep
+          echo "--- app log"; tail -50 app.log
+          pkill -x Understudy || true
+      - name: Package
+        if: always()
+        run: |
+          [ -d build/Understudy.app ] && ditto -c -k --keepParent build/Understudy.app Understudy-macos.zip || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Understudy-macos
+          path: |
+            Understudy-macos.zip
+            *.png
+            *.html
+            *.pdf
+            cli-record.json
